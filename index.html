@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>가계부 입력</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --border: #e4e2db;
+    --text: #1a1a18;
+    --muted: #888780;
+    --income: #2a78d6;
+    --expense: #e34948;
+    --saving: #1baf7a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); font-family: -apple-system, 'Apple SD Gothic Neo', 'Pretendard', sans-serif; color: var(--text); }
+
+  .app { max-width: 480px; margin: 0 auto; padding: 0 0 100px; min-height: 100vh; }
+
+  /* 상단 헤더 */
+  .header { padding: 52px 20px 16px; background: var(--bg); position: sticky; top: 0; z-index: 10; }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .header-title { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .header-date { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .setup-toggle { font-size: 12px; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
+
+  /* 설정 패널 */
+  .setup-panel { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; margin-bottom: 12px; display: none; }
+  .setup-panel.open { display: block; }
+  .setup-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .setup-input { width: 100%; font-size: 13px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+  .setup-btn { width: 100%; margin-top: 8px; padding: 11px; border-radius: 10px; border: none; background: var(--text); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .conn-status { font-size: 12px; margin-top: 8px; text-align: center; min-height: 18px; }
+
+  /* 탭 (수입/지출/저축) */
+  .type-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 16px; }
+  .type-tab { padding: 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; transition: .15s; }
+  .type-tab.active-expense { border-color: var(--expense); color: var(--expense); background: #fff0f0; }
+  .type-tab.active-income { border-color: var(--income); color: var(--income); background: #f0f6ff; }
+  .type-tab.active-saving { border-color: var(--saving); color: var(--saving); background: #f0faf5; }
+
+  /* 금액 입력 (큰 숫자) */
+  .amount-block { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); padding: 20px; margin-bottom: 12px; }
+  .amount-label { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .amount-input { width: 100%; font-size: 36px; font-weight: 700; letter-spacing: -1px; border: none; background: transparent; color: var(--text); outline: none; text-align: right; }
+  .amount-input::placeholder { color: #d0cfc8; }
+  .amount-unit { font-size: 14px; color: var(--muted); text-align: right; margin-top: 4px; }
+
+  /* 상세 입력 */
+  .detail-block { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; margin-bottom: 12px; }
+  .detail-row { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); gap: 12px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; color: var(--muted); }
+  .detail-input { flex: 1; border: none; background: transparent; font-size: 15px; color: var(--text); outline: none; }
+  .detail-input::placeholder { color: #c8c7c0; }
+  .detail-select { flex: 1; border: none; background: transparent; font-size: 15px; color: var(--text); outline: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+  .detail-select option { color: var(--text); }
+  .chevron { font-size: 12px; color: var(--muted); flex-shrink: 0; }
+
+  /* 최근 내역 */
+  .recent-title { font-size: 13px; font-weight: 600; color: var(--muted); padding: 0 4px; margin-bottom: 10px; }
+  .recent-list { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+  .recent-item { display: flex; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--border); gap: 12px; }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-cat { font-size: 11px; padding: 3px 8px; border-radius: 8px; font-weight: 600; flex-shrink: 0; }
+  .recent-info { flex: 1; min-width: 0; }
+  .recent-memo { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recent-date { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .recent-amount { font-size: 15px; font-weight: 700; flex-shrink: 0; }
+  .empty-msg { padding: 28px; text-align: center; font-size: 14px; color: var(--muted); }
+
+  /* 하단 고정 버튼 */
+  .submit-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 12px 20px 28px; background: var(--bg); border-top: 1px solid var(--border); max-width: 480px; margin: 0 auto; }
+  .submit-btn { width: 100%; padding: 16px; border-radius: var(--radius); border: none; font-size: 17px; font-weight: 700; cursor: pointer; transition: .15s; letter-spacing: -0.3px; }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn.expense { background: var(--expense); color: #fff; }
+  .submit-btn.income { background: var(--income); color: #fff; }
+  .submit-btn.saving { background: var(--saving); color: #fff; }
+
+  /* 토스트 */
+  .toast { position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-80px); background: #1a1a18; color: #fff; padding: 12px 20px; border-radius: 20px; font-size: 14px; font-weight: 500; transition: transform .3s cubic-bezier(.34,1.56,.64,1); z-index: 999; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-title">가계부</div>
+        <div class="header-date" id="today-date"></div>
+      </div>
+      <button class="setup-toggle" onclick="toggleSetup()">⚙ 시트 연결</button>
+    </div>
+
+    <div class="setup-panel" id="setup-panel">
+      <div class="setup-label">Apps Script 웹앱 URL</div>
+      <input class="setup-input" id="script-url" type="url" placeholder="https://script.google.com/macros/s/..." />
+      <button class="setup-btn" onclick="saveURL()">연결 저장</button>
+      <div class="conn-status" id="conn-status"></div>
+    </div>
+
+    <div class="type-tabs">
+      <div class="type-tab active-expense" data-type="지출" onclick="selectType(this)">지출</div>
+      <div class="type-tab" data-type="수입" onclick="selectType(this)">수입</div>
+      <div class="type-tab" data-type="저축" onclick="selectType(this)">저축</div>
+    </div>
+  </div>
+
+  <div style="padding: 0 20px;">
+    <div class="amount-block">
+      <div class="amount-label">금액</div>
+      <input class="amount-input" id="amount" type="number" inputmode="numeric" placeholder="0" />
+      <div class="amount-unit" id="amount-display">0원</div>
+    </div>
+
+    <div class="detail-block">
+      <div class="detail-row">
+        <span class="detail-icon">✏️</span>
+        <input class="detail-input" id="memo" type="text" placeholder="어디서 썼나요?" maxlength="40" />
+      </div>
+      <div class="detail-row">
+        <span class="detail-icon">🏷</span>
+        <select class="detail-select" id="cat">
+          <option value="식비">식비</option>
+          <option value="외식">외식/카페</option>
+          <option value="교통">교통/주유</option>
+          <option value="쇼핑">쇼핑/의류</option>
+          <option value="구독">구독/통신</option>
+          <option value="의료">의료/건강</option>
+          <option value="저축">저축/투자</option>
+          <option value="기타">기타</option>
+        </select>
+        <span class="chevron">›</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-icon">📅</span>
+        <input class="detail-input" id="date" type="date" />
+      </div>
+    </div>
+
+    <div class="recent-title">최근 입력</div>
+    <div class="recent-list" id="recent-list">
+      <div class="empty-msg">아직 입력된 내역이 없어요</div>
+    </div>
+  </div>
+</div>
+
+<div class="submit-bar">
+  <button class="submit-btn expense" id="submit-btn" onclick="submit()">지출 기록하기</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CAT_STYLE = {
+  식비: 'background:#e6f1fb;color:#0c447c',
+  외식: 'background:#faeeda;color:#633806',
+  교통: 'background:#eaf3de;color:#27500a',
+  쇼핑: 'background:#fbeaf0;color:#72243e',
+  구독: 'background:#EEEDFE;color:#3C3489',
+  의료: 'background:#FAECE7;color:#4A1B0C',
+  저축: 'background:#E1F5EE;color:#04342C',
+  기타: 'background:#F1EFE8;color:#444441',
+};
+
+let currentType = '지출';
+let recentItems = JSON.parse(localStorage.getItem('recentItems') || '[]');
+let SCRIPT_URL = localStorage.getItem('scriptURL') || '';
+
+// 초기화
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('ko-KR', {year:'numeric',month:'long',day:'numeric',weekday:'short'});
+document.getElementById('date').value = new Date().toISOString().slice(0,10);
+if (SCRIPT_URL) {
+  document.getElementById('script-url').value = SCRIPT_URL;
+  document.getElementById('conn-status').textContent = '✅ 연결됨';
+  document.getElementById('conn-status').style.color = '#1baf7a';
+}
+renderRecent();
+
+document.getElementById('amount').addEventListener('input', function() {
+  const val = Number(this.value);
+  document.getElementById('amount-display').textContent = val ? val.toLocaleString('ko-KR') + '원' : '0원';
+});
+
+function selectType(el) {
+  document.querySelectorAll('.type-tab').forEach(t => t.className = 'type-tab');
+  currentType = el.dataset.type;
+  const classMap = { 지출: 'active-expense', 수입: 'active-income', 저축: 'active-saving' };
+  el.classList.add(classMap[currentType]);
+  const btn = document.getElementById('submit-btn');
+  const btnClass = { 지출: 'expense', 수입: 'income', 저축: 'saving' };
+  btn.className = 'submit-btn ' + btnClass[currentType];
+  btn.textContent = currentType + ' 기록하기';
+  if (currentType === '저축') document.getElementById('cat').value = '저축';
+}
+
+function toggleSetup() {
+  document.getElementById('setup-panel').classList.toggle('open');
+}
+
+function saveURL() {
+  const url = document.getElementById('script-url').value.trim();
+  if (!url.startsWith('https://script.google.com')) {
+    showStatus('올바른 URL을 입력해주세요.', '#e34948'); return;
+  }
+  SCRIPT_URL = url;
+  localStorage.setItem('scriptURL', url);
+  showStatus('✅ 연결 저장됨', '#1baf7a');
+  setTimeout(() => document.getElementById('setup-panel').classList.remove('open'), 1200);
+}
+
+function showStatus(msg, color) {
+  const el = document.getElementById('conn-status');
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+async function submit() {
+  const amount = Number(document.getElementById('amount').value);
+  const memo = document.getElementById('memo').value.trim();
+  const cat = document.getElementById('cat').value;
+  const date = document.getElementById('date').value;
+  if (!amount || amount <= 0) { showToast('금액을 입력해주세요 💸'); return; }
+  if (!memo) { showToast('메모를 입력해주세요 ✏️'); return; }
+
+  const entry = { id: Date.now(), date, memo, cat, amount, type: currentType };
+
+  const btn = document.getElementById('submit-btn');
+  btn.textContent = '저장 중...';
+  btn.disabled = true;
+
+  if (SCRIPT_URL) {
+    try {
+      await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action: 'add', ...entry }) });
+    } catch(e) { console.warn('sync fail', e); }
+  }
+
+  recentItems.unshift(entry);
+  if (recentItems.length > 20) recentItems.pop();
+  localStorage.setItem('recentItems', JSON.stringify(recentItems));
+
+  document.getElementById('amount').value = '';
+  document.getElementById('amount-display').textContent = '0원';
+  document.getElementById('memo').value = '';
+  btn.textContent = currentType + ' 기록하기';
+  btn.disabled = false;
+
+  const sign = currentType === '수입' ? '+' : '-';
+  showToast(`${sign}${amount.toLocaleString('ko-KR')}원 기록됐어요 ✅`);
+  renderRecent();
+}
+
+function renderRecent() {
+  const el = document.getElementById('recent-list');
+  if (!recentItems.length) {
+    el.innerHTML = '<div class="empty-msg">아직 입력된 내역이 없어요</div>'; return;
+  }
+  el.innerHTML = recentItems.slice(0, 10).map(item => {
+    const amtColor = item.type === '수입' ? '#2a78d6' : item.type === '저축' ? '#1baf7a' : '#e34948';
+    const sign = item.type === '수입' ? '+' : item.type === '저축' ? '▣' : '-';
+    const catKey = item.cat.replace(/\/.*/, '');
+    const style = CAT_STYLE[catKey] || CAT_STYLE['기타'];
+    return `<div class="recent-item">
+      <span class="recent-cat" style="${style}">${item.cat}</span>
+      <div class="recent-info">
+        <div class="recent-memo">${item.memo}</div>
+        <div class="recent-date">${item.date.slice(5).replace('-','/')}</div>
+      </div>
+      <span class="recent-amount" style="color:${amtColor}">${sign}${Number(item.amount).toLocaleString('ko-KR')}원</span>
+    </div>`;
+  }).join('');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+</script>
+</body>
+</html>
